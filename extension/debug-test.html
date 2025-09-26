@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meet Translator Debug Test</title>
+    <style>
+        body {
+            font-family: 'Google Sans', Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #f8f9fa;
+        }
+        .test-section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid #dadce0;
+        }
+        .test-section h2 {
+            color: #4285f4;
+            margin-top: 0;
+        }
+        .test-button {
+            background: #4285f4;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 8px 8px 8px 0;
+            font-weight: 500;
+        }
+        .test-button:hover {
+            background: #3367d6;
+        }
+        .test-button.success {
+            background: #34a853;
+        }
+        .test-button.error {
+            background: #ea4335;
+        }
+        .test-result {
+            background: #f8f9fa;
+            border-radius: 4px;
+            padding: 12px;
+            margin: 8px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+            margin-left: 8px;
+        }
+        .status.pass { background: #e8f5e8; color: #137333; }
+        .status.fail { background: #fce8e6; color: #d93025; }
+        .status.pending { background: #fff3e0; color: #f57c00; }
+        .console-output {
+            background: #202124;
+            color: #e8eaed;
+            border-radius: 4px;
+            padding: 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin: 8px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔊 Meet Translator Debug Test Suite</h1>
+    <p>This page helps debug the Chrome extension functionality step by step.</p>
+
+    <div class="test-section">
+        <h2>1. Browser Compatibility Tests</h2>
+        <button class="test-button" onclick="testBrowserSupport()">Test Browser Support</button>
+        <div id="browser-result" class="test-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. Microphone Access Tests</h2>
+        <button class="test-button" onclick="testMicrophoneAccess()">Test Microphone Access</button>
+        <button class="test-button" onclick="testMicrophoneStream()">Test Audio Stream</button>
+        <div id="microphone-result" class="test-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Speech Recognition Tests</h2>
+        <button class="test-button" onclick="testSpeechRecognition()">Test Speech Recognition Setup</button>
+        <button class="test-button" onclick="startSpeechTest()">Start Speech Test</button>
+        <button class="test-button" onclick="stopSpeechTest()">Stop Speech Test</button>
+        <div id="speech-result" class="test-result"></div>
+        <div id="speech-output" style="background: #e8f0fe; padding: 12px; border-radius: 4px; margin: 8px 0;">
+            <strong>Speech Output:</strong>
+            <div id="speech-text">Speak something to see transcription...</div>
+        </div>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Translation API Tests</h2>
+        <button class="test-button" onclick="testTranslationAPI()">Test Translation API</button>
+        <input type="text" id="test-text" placeholder="Enter text to translate..." 
+               style="padding: 8px; border-radius: 4px; border: 1px solid #dadce0; margin: 8px; width: 300px;">
+        <button class="test-button" onclick="testCustomTranslation()">Translate Custom Text</button>
+        <div id="translation-result" class="test-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>5. Extension Integration Tests</h2>
+        <button class="test-button" onclick="testExtensionLoaded()">Test Extension Loaded</button>
+        <button class="test-button" onclick="testContentScript()">Test Content Script Communication</button>
+        <div id="extension-result" class="test-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>6. Console Output</h2>
+        <button class="test-button" onclick="clearConsoleOutput()">Clear Console</button>
+        <button class="test-button" onclick="exportLogs()">Export Logs</button>
+        <div id="console-output" class="console-output">Console logs will appear here...</div>
+    </div>
+
+    <script>
+        let recognition = null;
+        let consoleLog = [];
+
+        // Override console.log to capture logs
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            logToOutput('LOG', args.join(' '));
+        };
+
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            logToOutput('ERROR', args.join(' '));
+        };
+
+        console.warn = function(...args) {
+            originalWarn.apply(console, args);
+            logToOutput('WARN', args.join(' '));
+        };
+
+        function logToOutput(level, message) {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = `[${timestamp}] ${level}: ${message}`;
+            consoleLog.push(logEntry);
+            
+            const consoleOutput = document.getElementById('console-output');
+            consoleOutput.textContent = consoleLog.slice(-50).join('\n'); // Keep last 50 logs
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+
+        function clearConsoleOutput() {
+            consoleLog = [];
+            document.getElementById('console-output').textContent = 'Console cleared...';
+        }
+
+        function exportLogs() {
+            const logs = consoleLog.join('\n');
+            const blob = new Blob([logs], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `meet-translator-debug-${Date.now()}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        async function testBrowserSupport() {
+            const result = document.getElementById('browser-result');
+            console.log('🔊 Debug Test: Testing browser support...');
+            
+            const tests = {
+                'Speech Recognition': ('webkitSpeechRecognition' in window) || ('SpeechRecognition' in window),
+                'Media Devices': 'mediaDevices' in navigator,
+                'getUserMedia': navigator.mediaDevices && 'getUserMedia' in navigator.mediaDevices,
+                'Fetch API': 'fetch' in window,
+                'Promise Support': 'Promise' in window,
+                'Chrome Extension APIs': typeof chrome !== 'undefined' && chrome.runtime,
+                'Local Storage': 'localStorage' in window,
+                'Session Storage': 'sessionStorage' in window
+            };
+
+            let output = 'Browser Compatibility Results:\n\n';
+            for (const [test, passed] of Object.entries(tests)) {
+                output += `${test}: ${passed ? '✅ PASS' : '❌ FAIL'}\n`;
+                console.log(`🔊 Debug Test: ${test}: ${passed}`);
+            }
+
+            output += `\nBrowser Info:\n`;
+            output += `User Agent: ${navigator.userAgent}\n`;
+            output += `Language: ${navigator.language}\n`;
+            output += `Platform: ${navigator.platform}\n`;
+            output += `Online: ${navigator.onLine}\n`;
+            output += `Cookie Enabled: ${navigator.cookieEnabled}\n`;
+
+            result.textContent = output;
+        }
+
+        async function testMicrophoneAccess() {
+            const result = document.getElementById('microphone-result');
+            console.log('🔊 Debug Test: Testing microphone access...');
+            
+            try {
+                result.textContent = 'Requesting microphone permission...';
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+                
+                console.log('🔊 Debug Test: Microphone access granted');
+                console.log('🔊 Debug Test: Stream details:', {
+                    id: stream.id,
+                    active: stream.active,
+                    audioTracks: stream.getAudioTracks().length
+                });
+
+                let output = 'Microphone Access: ✅ GRANTED\n\n';
+                output += `Stream ID: ${stream.id}\n`;
+                output += `Active: ${stream.active}\n`;
+                output += `Audio Tracks: ${stream.getAudioTracks().length}\n\n`;
+
+                stream.getAudioTracks().forEach((track, index) => {
+                    output += `Track ${index}:\n`;
+                    output += `  Label: ${track.label}\n`;
+                    output += `  Kind: ${track.kind}\n`;
+                    output += `  Enabled: ${track.enabled}\n`;
+                    output += `  Muted: ${track.muted}\n`;
+                    output += `  Ready State: ${track.readyState}\n\n`;
+                    
+                    console.log(`🔊 Debug Test: Audio track ${index}:`, {
+                        label: track.label,
+                        kind: track.kind,
+                        enabled: track.enabled,
+                        muted: track.muted,
+                        readyState: track.readyState
+                    });
+                });
+
+                // Clean up
+                stream.getTracks().forEach(track => track.stop());
+                result.textContent = output;
+                
+            } catch (error) {
+                console.error('🔊 Debug Test: Microphone access failed:', error);
+                result.textContent = `Microphone Access: ❌ FAILED\n\nError: ${error.name}\nMessage: ${error.message}`;
+            }
+        }
+
+        async function testMicrophoneStream() {
+            const result = document.getElementById('microphone-result');
+            console.log('🔊 Debug Test: Testing microphone stream...');
+            
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const analyser = audioContext.createAnalyser();
+                const microphone = audioContext.createMediaStreamSource(stream);
+                
+                microphone.connect(analyser);
+                analyser.fftSize = 256;
+                
+                const bufferLength = analyser.frequencyBinCount;
+                const dataArray = new Uint8Array(bufferLength);
+                
+                let maxVolume = 0;
+                let sampleCount = 0;
+                
+                const checkAudio = () => {
+                    analyser.getByteFrequencyData(dataArray);
+                    const volume = dataArray.reduce((a, b) => a + b) / bufferLength;
+                    maxVolume = Math.max(maxVolume, volume);
+                    sampleCount++;
+                    
+                    if (sampleCount < 100) { // Test for ~3 seconds
+                        requestAnimationFrame(checkAudio);
+                    } else {
+                        stream.getTracks().forEach(track => track.stop());
+                        audioContext.close();
+                        
+                        result.textContent += `\nAudio Stream Test: ${maxVolume > 0 ? '✅ ACTIVE' : '❌ NO SIGNAL'}\n`;
+                        result.textContent += `Max Volume Level: ${maxVolume.toFixed(2)}\n`;
+                        console.log('🔊 Debug Test: Audio stream test completed, max volume:', maxVolume);
+                    }
+                };
+                
+                result.textContent = 'Testing audio stream... (speak into microphone)\n';
+                checkAudio();
+                
+            } catch (error) {
+                console.error('🔊 Debug Test: Audio stream test failed:', error);
+                result.textContent += `\nAudio Stream Test: ❌ FAILED\nError: ${error.message}\n`;
+            }
+        }
+
+        function testSpeechRecognition() {
+            const result = document.getElementById('speech-result');
+            console.log('🔊 Debug Test: Testing speech recognition setup...');
+            
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                result.textContent = 'Speech Recognition: ❌ NOT SUPPORTED\n\nThis browser does not support the Web Speech API.';
+                console.error('🔊 Debug Test: Speech recognition not supported');
+                return;
+            }
+
+            try {
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                recognition = new SpeechRecognition();
+                
+                recognition.continuous = true;
+                recognition.interimResults = true;
+                recognition.lang = 'en-US';
+                recognition.maxAlternatives = 1;
+
+                let output = 'Speech Recognition: ✅ SUPPORTED\n\n';
+                output += `API: ${SpeechRecognition.name}\n`;
+                output += `Continuous: ${recognition.continuous}\n`;
+                output += `Interim Results: ${recognition.interimResults}\n`;
+                output += `Language: ${recognition.lang}\n`;
+                output += `Max Alternatives: ${recognition.maxAlternatives}\n`;
+
+                recognition.onstart = () => {
+                    console.log('🔊 Debug Test: Speech recognition started');
+                    output += '\nStatus: Started ✅\n';
+                    result.textContent = output;
+                };
+
+                recognition.onerror = (event) => {
+                    console.error('🔊 Debug Test: Speech recognition error:', event.error);
+                    output += `\nError: ${event.error} ❌\n`;
+                    result.textContent = output;
+                };
+
+                recognition.onend = () => {
+                    console.log('🔊 Debug Test: Speech recognition ended');
+                    output += '\nStatus: Ended\n';
+                    result.textContent = output;
+                };
+
+                result.textContent = output;
+                console.log('🔊 Debug Test: Speech recognition setup completed');
+                
+            } catch (error) {
+                console.error('🔊 Debug Test: Speech recognition setup failed:', error);
+                result.textContent = `Speech Recognition: ❌ SETUP FAILED\n\nError: ${error.message}`;
+            }
+        }
+
+        function startSpeechTest() {
+            const speechText = document.getElementById('speech-text');
+            console.log('🔊 Debug Test: Starting speech test...');
+            
+            if (!recognition) {
+                testSpeechRecognition();
+                setTimeout(startSpeechTest, 1000);
+                return;
+            }
+
+            recognition.onresult = (event) => {
+                console.log('🔊 Debug Test: Speech result received');
+                let finalTranscript = '';
+                let interimTranscript = '';
+                
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    const confidence = event.results[i][0].confidence;
+                    
+                    console.log(`🔊 Debug Test: Result ${i}: "${transcript}" (confidence: ${confidence}, final: ${event.results[i].isFinal})`);
+                    
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+                
+                const currentText = finalTranscript || interimTranscript;
+                speechText.textContent = currentText || 'Listening...';
+                
+                if (finalTranscript) {
+                    console.log('🔊 Debug Test: Final transcript:', finalTranscript);
+                }
+            };
+
+            try {
+                recognition.start();
+                speechText.textContent = 'Listening... (speak now)';
+                console.log('🔊 Debug Test: Speech recognition started');
+            } catch (error) {
+                console.error('🔊 Debug Test: Failed to start speech recognition:', error);
+                speechText.textContent = `Error: ${error.message}`;
+            }
+        }
+
+        function stopSpeechTest() {
+            console.log('🔊 Debug Test: Stopping speech test...');
+            if (recognition) {
+                recognition.stop();
+                document.getElementById('speech-text').textContent = 'Speech test stopped.';
+            }
+        }
+
+        async function testTranslationAPI() {
+            const result = document.getElementById('translation-result');
+            console.log('🔊 Debug Test: Testing OpenAI translation API...');
+            
+            const testText = 'Hello world, this is a test.';
+            result.textContent = `Testing OpenAI translation of: "${testText}"\n\nMaking API request...`;
+            
+            try {
+                // Hardcoded OpenAI API key
+                const apiKey = 'test';
+                
+                console.log('🔊 Debug Test: Making OpenAI API request...');
+                
+                const startTime = performance.now();
+                const response = await fetch('https://api.openai.com/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: 'gpt-4o-mini',
+                        messages: [
+                            {
+                                role: 'system',
+                                content: 'You are a professional translator. Translate the given English text to Hindi. Return only the Hindi translation, no explanations or additional text.'
+                            },
+                            {
+                                role: 'user',
+                                content: `Translate this English text to Hindi: "${testText}"`
+                            }
+                        ],
+                        max_tokens: 500,
+                        temperature: 0.3
+                    })
+                });
+                const endTime = performance.now();
+                
+                console.log('🔊 Debug Test: OpenAI API response status:', response.status);
+                console.log('🔊 Debug Test: API request took:', (endTime - startTime).toFixed(2), 'ms');
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(`OpenAI API error: ${response.status} - ${errorData.error?.message || 'Unknown error'}`);
+                }
+                
+                const data = await response.json();
+                console.log('🔊 Debug Test: OpenAI API response:', data);
+                
+                let output = `OpenAI Translation API Test: ✅ SUCCESS\n\n`;
+                output += `Request Time: ${(endTime - startTime).toFixed(2)}ms\n`;
+                output += `Status: ${response.status} ${response.statusText}\n`;
+                output += `Model: ${data.model}\n`;
+                output += `Token Usage: ${JSON.stringify(data.usage)}\n\n`;
+                
+                if (data.choices && data.choices.length > 0) {
+                    output += `Original: ${testText}\n`;
+                    output += `Translation: ${data.choices[0].message.content.trim()}\n`;
+                } else {
+                    output += `API Error: No translation received\n`;
+                }
+                
+                result.textContent = output;
+                
+            } catch (error) {
+                console.error('🔊 Debug Test: Translation API failed:', error);
+                result.textContent = `Translation API Test: ❌ FAILED\n\nError: ${error.message}`;
+            }
+        }
+
+        async function testCustomTranslation() {
+            const testText = document.getElementById('test-text').value.trim();
+            if (!testText) {
+                alert('Please enter text to translate');
+                return;
+            }
+            
+            const result = document.getElementById('translation-result');
+            console.log('🔊 Debug Test: Testing custom translation:', testText);
+            
+            result.textContent = `Translating with OpenAI: "${testText}"\n\nMaking API request...`;
+            
+            try {
+                // Hardcoded OpenAI API key
+                const apiKey = 'test';
+                
+                const response = await fetch('https://api.openai.com/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: 'gpt-4o-mini',
+                        messages: [
+                            {
+                                role: 'system',
+                                content: 'You are a professional translator. Translate the given English text to Hindi. Return only the Hindi translation, no explanations or additional text.'
+                            },
+                            {
+                                role: 'user',
+                                content: `Translate this English text to Hindi: "${testText}"`
+                            }
+                        ],
+                        max_tokens: 500,
+                        temperature: 0.3
+                    })
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(`OpenAI API error: ${response.status} - ${errorData.error?.message || 'Unknown error'}`);
+                }
+                
+                const data = await response.json();
+                
+                if (data.choices && data.choices.length > 0) {
+                    const translation = data.choices[0].message.content.trim();
+                    result.textContent = `Original: ${testText}\nTranslation: ${translation}`;
+                    console.log('🔊 Debug Test: Custom OpenAI translation successful:', translation);
+                } else {
+                    result.textContent = `Translation failed: No translation received from OpenAI`;
+                }
+            } catch (error) {
+                console.error('🔊 Debug Test: Custom OpenAI translation failed:', error);
+                result.textContent = `Translation failed: ${error.message}`;
+            }
+        }
+
+        function testExtensionLoaded() {
+            const result = document.getElementById('extension-result');
+            console.log('🔊 Debug Test: Testing extension loaded...');
+            
+            let output = 'Extension Environment Test:\n\n';
+            
+            // Test Chrome APIs
+            const chromeAPIs = {
+                'chrome': typeof chrome !== 'undefined',
+                'chrome.runtime': typeof chrome !== 'undefined' && !!chrome.runtime,
+                'chrome.tabs': typeof chrome !== 'undefined' && !!chrome.tabs,
+                'chrome.scripting': typeof chrome !== 'undefined' && !!chrome.scripting,
+                'chrome.storage': typeof chrome !== 'undefined' && !!chrome.storage
+            };
+            
+            for (const [api, available] of Object.entries(chromeAPIs)) {
+                output += `${api}: ${available ? '✅' : '❌'}\n`;
+                console.log(`🔊 Debug Test: ${api}: ${available}`);
+            }
+            
+            output += '\n';
+            
+            if (typeof chrome !== 'undefined' && chrome.runtime) {
+                try {
+                    const manifest = chrome.runtime.getManifest();
+                    output += `Extension Name: ${manifest.name}\n`;
+                    output += `Version: ${manifest.version}\n`;
+                    output += `Manifest Version: ${manifest.manifest_version}\n`;
+                    console.log('🔊 Debug Test: Extension manifest:', manifest);
+                } catch (error) {
+                    output += `Manifest Error: ${error.message}\n`;
+                    console.error('🔊 Debug Test: Manifest error:', error);
+                }
+            } else {
+                output += 'Extension APIs not available (not running in extension context)\n';
+            }
+            
+            result.textContent = output;
+        }
+
+        function testContentScript() {
+            const result = document.getElementById('extension-result');
+            console.log('🔊 Debug Test: Testing content script communication...');
+            
+            if (typeof chrome === 'undefined' || !chrome.runtime) {
+                result.textContent = 'Content Script Test: ❌ Chrome APIs not available';
+                return;
+            }
+            
+            result.textContent = 'Content Script Test: Testing communication...\n';
+            
+            // This would only work if running in an extension context
+            try {
+                chrome.tabs.query({active: true, currentWindow: true}, (tabs) => {
+                    if (chrome.runtime.lastError) {
+                        result.textContent += `Error: ${chrome.runtime.lastError.message}\n`;
+                        return;
+                    }
+                    
+                    if (tabs.length === 0) {
+                        result.textContent += 'No active tab found\n';
+                        return;
+                    }
+                    
+                    const tab = tabs[0];
+                    result.textContent += `Active Tab: ${tab.title}\n`;
+                    result.textContent += `URL: ${tab.url}\n`;
+                    
+                    // Try to communicate with content script
+                    chrome.tabs.sendMessage(tab.id, {action: 'getStatus'}, (response) => {
+                        if (chrome.runtime.lastError) {
+                            result.textContent += `Content Script: ❌ Not loaded\n`;
+                            result.textContent += `Error: ${chrome.runtime.lastError.message}\n`;
+                        } else {
+                            result.textContent += `Content Script: ✅ Loaded\n`;
+                            result.textContent += `Response: ${JSON.stringify(response)}\n`;
+                        }
+                    });
+                });
+            } catch (error) {
+                result.textContent += `Communication Error: ${error.message}\n`;
+                console.error('🔊 Debug Test: Content script communication error:', error);
+            }
+        }
+
+        // Initialize on page load
+        console.log('🔊 Debug Test: Debug test page loaded');
+        console.log('🔊 Debug Test: Page URL:', window.location.href);
+        console.log('🔊 Debug Test: User Agent:', navigator.userAgent);
+    </script>
+</body>
+</html>

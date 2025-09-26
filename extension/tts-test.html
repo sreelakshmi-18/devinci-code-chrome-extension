@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hindi TTS Test</title>
+    <style>
+        body {
+            font-family: 'Google Sans', Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            background: #f8f9fa;
+        }
+        .test-container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #4285f4;
+            margin-bottom: 20px;
+        }
+        .hindi-text {
+            font-family: 'Noto Sans Devanagari', Arial, sans-serif;
+            font-size: 18px;
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #4285f4;
+        }
+        .controls {
+            margin: 20px 0;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        button {
+            background: #4285f4;
+            border: none;
+            border-radius: 20px;
+            padding: 10px 15px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        button:hover {
+            background: #3367d6;
+            transform: translateY(-1px);
+        }
+        button:disabled {
+            background: #9aa0a6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .speak-btn { background: #34a853; }
+        .speak-btn:hover { background: #2d8f47; }
+        .pause-btn { background: #fbbc04; color: #202124; }
+        .pause-btn:hover { background: #f9ab00; }
+        .stop-btn { background: #ea4335; }
+        .stop-btn:hover { background: #d33b2c; }
+        .status {
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 6px;
+            background: #e8f0fe;
+            color: #1967d2;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🔊 Hindi Text-to-Speech Test</h1>
+        
+        <p>This page tests the Hindi TTS functionality that's been added to your Chrome extension.</p>
+        
+        <div class="hindi-text" id="hindi-text">
+            नमस्ते, आप कैसे हैं? मैं Google Meet Hindi Translator हूँ।
+        </div>
+        
+        <div class="controls">
+            <button id="speak-btn" class="speak-btn">🔊 Speak Hindi</button>
+            <button id="pause-btn" class="pause-btn" style="display: none;">⏸️ Pause</button>
+            <button id="resume-btn" class="speak-btn" style="display: none;">▶️ Resume</button>
+            <button id="stop-btn" class="stop-btn" style="display: none;">⏹️ Stop</button>
+        </div>
+        
+        <div class="controls">
+            <button onclick="testDifferentText('हैलो, मैं आपकी सहायता कर सकता हूँ।')">Test Text 1</button>
+            <button onclick="testDifferentText('आज का दिन बहुत अच्छा है।')">Test Text 2</button>
+            <button onclick="testDifferentText('धन्यवाद और अलविदा!')">Test Text 3</button>
+        </div>
+        
+        <div id="status" class="status">
+            Ready to test Hindi TTS. Click the speak button above.
+        </div>
+        
+        <div style="margin-top: 30px; padding: 15px; background: #fff3cd; border-radius: 6px; border-left: 4px solid #ffc107;">
+            <strong>Note:</strong> This test uses the same TTS functionality that's integrated into your Chrome extension. 
+            Make sure your browser supports speech synthesis and that you have Hindi voice support enabled.
+        </div>
+    </div>
+
+    <script>
+        let currentUtterance = null;
+        let isSpeaking = false;
+
+        const speakBtn = document.getElementById('speak-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const resumeBtn = document.getElementById('resume-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const statusEl = document.getElementById('status');
+
+        function updateStatus(message) {
+            statusEl.textContent = message;
+            console.log('TTS Status:', message);
+        }
+
+        function updateControls(state) {
+            switch (state) {
+                case 'idle':
+                    speakBtn.style.display = 'inline-block';
+                    speakBtn.textContent = '🔊 Speak Hindi';
+                    speakBtn.disabled = false;
+                    pauseBtn.style.display = 'none';
+                    resumeBtn.style.display = 'none';
+                    stopBtn.style.display = 'none';
+                    break;
+                    
+                case 'speaking':
+                    speakBtn.style.display = 'none';
+                    pauseBtn.style.display = 'inline-block';
+                    resumeBtn.style.display = 'none';
+                    stopBtn.style.display = 'inline-block';
+                    break;
+                    
+                case 'paused':
+                    speakBtn.style.display = 'none';
+                    pauseBtn.style.display = 'none';
+                    resumeBtn.style.display = 'inline-block';
+                    stopBtn.style.display = 'inline-block';
+                    break;
+            }
+        }
+
+        function speakHindi(text) {
+            console.log('Speaking Hindi text:', text);
+            
+            if (!('speechSynthesis' in window)) {
+                updateStatus('❌ Speech synthesis not supported in this browser');
+                return;
+            }
+            
+            stopSpeech();
+            
+            currentUtterance = new SpeechSynthesisUtterance(text);
+            currentUtterance.lang = 'hi-IN';
+            currentUtterance.rate = 0.9;
+            currentUtterance.pitch = 1.0;
+            currentUtterance.volume = 0.8;
+            
+            currentUtterance.onstart = () => {
+                console.log('Speech started');
+                isSpeaking = true;
+                updateControls('speaking');
+                updateStatus('🔊 Speaking Hindi text...');
+            };
+            
+            currentUtterance.onend = () => {
+                console.log('Speech ended');
+                isSpeaking = false;
+                currentUtterance = null;
+                updateControls('idle');
+                updateStatus('✅ Speech completed successfully!');
+            };
+            
+            currentUtterance.onerror = (event) => {
+                console.error('Speech synthesis error:', event.error);
+                isSpeaking = false;
+                currentUtterance = null;
+                updateControls('idle');
+                updateStatus(`❌ Speech error: ${event.error}`);
+            };
+            
+            currentUtterance.onpause = () => {
+                console.log('Speech paused');
+                updateControls('paused');
+                updateStatus('⏸️ Speech paused');
+            };
+            
+            currentUtterance.onresume = () => {
+                console.log('Speech resumed');
+                updateControls('speaking');
+                updateStatus('🔊 Speech resumed...');
+            };
+            
+            try {
+                speechSynthesis.speak(currentUtterance);
+                updateStatus('🔊 Starting Hindi speech synthesis...');
+            } catch (error) {
+                console.error('Failed to start speech synthesis:', error);
+                updateStatus(`❌ Failed to start speech: ${error.message}`);
+                currentUtterance = null;
+                isSpeaking = false;
+                updateControls('idle');
+            }
+        }
+
+        function pauseSpeech() {
+            if (speechSynthesis.speaking && !speechSynthesis.paused) {
+                speechSynthesis.pause();
+                updateControls('paused');
+                updateStatus('⏸️ Speech paused');
+            }
+        }
+
+        function resumeSpeech() {
+            if (speechSynthesis.paused) {
+                speechSynthesis.resume();
+                updateControls('speaking');
+                updateStatus('🔊 Speech resumed...');
+            }
+        }
+
+        function stopSpeech() {
+            if (speechSynthesis.speaking || speechSynthesis.pending) {
+                speechSynthesis.cancel();
+            }
+            currentUtterance = null;
+            isSpeaking = false;
+            updateControls('idle');
+            updateStatus('⏹️ Speech stopped');
+        }
+
+        function testDifferentText(text) {
+            document.getElementById('hindi-text').textContent = text;
+            speakHindi(text);
+        }
+
+        // Event listeners
+        speakBtn.addEventListener('click', () => {
+            const text = document.getElementById('hindi-text').textContent;
+            speakHindi(text);
+        });
+
+        pauseBtn.addEventListener('click', pauseSpeech);
+        resumeBtn.addEventListener('click', resumeSpeech);
+        stopBtn.addEventListener('click', stopSpeech);
+
+        // Initialize
+        updateControls('idle');
+        updateStatus('Ready to test Hindi TTS. Click the speak button above.');
+        
+        // Check for available voices on page load
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const voices = speechSynthesis.getVoices();
+                const hindiVoices = voices.filter(voice => voice.lang.startsWith('hi'));
+                console.log('Available Hindi voices:', hindiVoices);
+                
+                if (hindiVoices.length === 0) {
+                    updateStatus('⚠️ No Hindi voices found. TTS may use default voice.');
+                } else {
+                    updateStatus(`✅ Found ${hindiVoices.length} Hindi voice(s). Ready to test!`);
+                }
+            }, 1000);
+        });
+    </script>
+</body>
+</html>

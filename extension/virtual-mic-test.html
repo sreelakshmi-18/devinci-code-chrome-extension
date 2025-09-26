@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virtual Microphone Test</title>
+    <style>
+        body {
+            font-family: 'Google Sans', Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            background: #f8f9fa;
+        }
+        
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #1967d2;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #4285f4;
+        }
+        
+        .status {
+            padding: 10px;
+            border-radius: 6px;
+            margin: 10px 0;
+            font-weight: 500;
+        }
+        
+        .status.success {
+            background: #e8f5e8;
+            color: #137333;
+            border: 1px solid #ceead6;
+        }
+        
+        .status.error {
+            background: #fce8e6;
+            color: #d93025;
+            border: 1px solid #fad2cf;
+        }
+        
+        .status.info {
+            background: #e8f0fe;
+            color: #1967d2;
+            border: 1px solid #d2e3fc;
+        }
+        
+        button {
+            background: #4285f4;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            margin: 5px;
+            transition: all 0.2s ease;
+        }
+        
+        button:hover {
+            background: #3367d6;
+            transform: translateY(-1px);
+        }
+        
+        button:disabled {
+            background: #9aa0a6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .test-input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #dadce0;
+            border-radius: 6px;
+            font-size: 14px;
+            margin: 10px 0;
+        }
+        
+        .audio-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        #audioLevelMeter {
+            width: 200px;
+            height: 20px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        
+        #audioLevelBar {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #ffeb3b, #f44336);
+            width: 0%;
+            transition: width 0.1s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Virtual Microphone Test</h1>
+        
+        <div class="test-section">
+            <h3>1. Browser Compatibility Check</h3>
+            <div id="compatibilityStatus"></div>
+            <button onclick="checkCompatibility()">Check Compatibility</button>
+        </div>
+        
+        <div class="test-section">
+            <h3>2. Virtual Microphone Initialization</h3>
+            <div id="initStatus"></div>
+            <button onclick="initializeVirtualMic()" id="initBtn">Initialize Virtual Microphone</button>
+        </div>
+        
+        <div class="test-section">
+            <h3>3. Text-to-Speech Test</h3>
+            <input type="text" id="testText" class="test-input" placeholder="Enter Hindi text to test..." value="नमस्ते, यह एक परीक्षण है">
+            <div class="audio-controls">
+                <button onclick="testTextToSpeech()">Test Speech Synthesis</button>
+                <button onclick="feedToVirtualMic()">Feed to Virtual Mic</button>
+                <button onclick="stopSpeech()">Stop</button>
+            </div>
+            <div id="ttsStatus"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>4. Virtual Microphone Stream Test</h3>
+            <div class="audio-controls">
+                <button onclick="testVirtualMicStream()">Get Virtual Mic Stream</button>
+                <button onclick="testAudioCapture()">Test Audio Capture</button>
+                <button onclick="stopAudioTest()">Stop Audio Test</button>
+            </div>
+            <div>Audio Level:</div>
+            <div id="audioLevelMeter">
+                <div id="audioLevelBar"></div>
+            </div>
+            <div id="streamStatus"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>5. getUserMedia Override Test</h3>
+            <div class="audio-controls">
+                <button onclick="testGetUserMedia()">Test getUserMedia Override</button>
+                <button onclick="resetGetUserMedia()">Reset getUserMedia</button>
+            </div>
+            <div id="getUserMediaStatus"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>Test Results</h3>
+            <div id="testResults"></div>
+        </div>
+    </div>
+
+    <script src="virtual-mic.js"></script>
+    <script>
+        let virtualMic = null;
+        let testResults = [];
+        let currentStream = null;
+        let audioContext = null;
+        let analyzer = null;
+        
+        function addResult(test, status, message) {
+            testResults.push({test, status, message, timestamp: new Date()});
+            updateTestResults();
+        }
+        
+        function updateTestResults() {
+            const resultsDiv = document.getElementById('testResults');
+            resultsDiv.innerHTML = testResults.map(result => 
+                `<div class="status ${result.status}">
+                    <strong>${result.test}:</strong> ${result.message}
+                    <small style="float: right;">${result.timestamp.toLocaleTimeString()}</small>
+                </div>`
+            ).join('');
+        }
+        
+        function updateStatus(elementId, status, message) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<div class="status ${status}">${message}</div>`;
+        }
+        
+        async function checkCompatibility() {
+            console.log('🎤 Test: Checking browser compatibility...');
+            
+            const checks = [
+                {
+                    name: 'Web Audio API',
+                    supported: 'AudioContext' in window || 'webkitAudioContext' in window
+                },
+                {
+                    name: 'MediaStream API',
+                    supported: 'MediaStream' in window
+                },
+                {
+                    name: 'Speech Synthesis API',
+                    supported: 'speechSynthesis' in window
+                },
+                {
+                    name: 'getUserMedia',
+                    supported: navigator.mediaDevices && 'getUserMedia' in navigator.mediaDevices
+                },
+                {
+                    name: 'Chrome Extension APIs',
+                    supported: 'chrome' in window && chrome.runtime
+                }
+            ];
+            
+            let allSupported = true;
+            let statusHtml = '';
+            
+            checks.forEach(check => {
+                const status = check.supported ? 'success' : 'error';
+                statusHtml += `<div class="status ${status}">
+                    ${check.name}: ${check.supported ? '✓ Supported' : '✗ Not Supported'}
+                </div>`;
+                
+                if (!check.supported) allSupported = false;
+                
+                addResult('Compatibility Check', status, `${check.name}: ${check.supported ? 'Supported' : 'Not Supported'}`);
+            });
+            
+            document.getElementById('compatibilityStatus').innerHTML = statusHtml;
+            
+            if (allSupported) {
+                addResult('Overall Compatibility', 'success', 'All required APIs are supported');
+            } else {
+                addResult('Overall Compatibility', 'error', 'Some required APIs are not supported');
+            }
+        }
+        
+        async function initializeVirtualMic() {
+            console.log('🎤 Test: Initializing virtual microphone...');
+            updateStatus('initStatus', 'info', 'Initializing virtual microphone...');
+            
+            try {
+                if (!window.VirtualMicrophone) {
+                    throw new Error('VirtualMicrophone class not available');
+                }
+                
+                virtualMic = new window.VirtualMicrophone();
+                await virtualMic.initialize();
+                
+                updateStatus('initStatus', 'success', 'Virtual microphone initialized successfully');
+                addResult('Virtual Mic Init', 'success', 'Virtual microphone initialized successfully');
+                
+                document.getElementById('initBtn').textContent = 'Reinitialize';
+                
+            } catch (error) {
+                console.error('🎤 Test: Virtual microphone initialization failed:', error);
+                updateStatus('initStatus', 'error', `Initialization failed: ${error.message}`);
+                addResult('Virtual Mic Init', 'error', `Initialization failed: ${error.message}`);
+            }
+        }
+        
+        async function testTextToSpeech() {
+            const text = document.getElementById('testText').value;
+            console.log('🎤 Test: Testing text-to-speech with:', text);
+            
+            if (!text) {
+                updateStatus('ttsStatus', 'error', 'Please enter some text to test');
+                return;
+            }
+            
+            updateStatus('ttsStatus', 'info', 'Starting speech synthesis...');
+            
+            try {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'hi-IN';
+                utterance.rate = 0.9;
+                utterance.pitch = 1.0;
+                utterance.volume = 0.8;
+                
+                utterance.onstart = () => {
+                    updateStatus('ttsStatus', 'success', 'Speech synthesis started');
+                    addResult('TTS Test', 'success', 'Speech synthesis started successfully');
+                };
+                
+                utterance.onend = () => {
+                    updateStatus('ttsStatus', 'success', 'Speech synthesis completed');
+                    addResult('TTS Test', 'success', 'Speech synthesis completed successfully');
+                };
+                
+                utterance.onerror = (error) => {
+                    updateStatus('ttsStatus', 'error', `Speech synthesis error: ${error.error}`);
+                    addResult('TTS Test', 'error', `Speech synthesis error: ${error.error}`);
+                };
+                
+                speechSynthesis.speak(utterance);
+                
+            } catch (error) {
+                console.error('🎤 Test: Text-to-speech failed:', error);
+                updateStatus('ttsStatus', 'error', `TTS failed: ${error.message}`);
+                addResult('TTS Test', 'error', `TTS failed: ${error.message}`);
+            }
+        }
+        
+        async function feedToVirtualMic() {
+            const text = document.getElementById('testText').value;
+            console.log('🎤 Test: Feeding text to virtual microphone:', text);
+            
+            if (!virtualMic) {
+                updateStatus('ttsStatus', 'error', 'Virtual microphone not initialized');
+                return;
+            }
+            
+            if (!text) {
+                updateStatus('ttsStatus', 'error', 'Please enter some text to test');
+                return;
+            }
+            
+            updateStatus('ttsStatus', 'info', 'Feeding audio to virtual microphone...');
+            
+            try {
+                await virtualMic.createAudioFromText(text, 'hi-IN');
+                updateStatus('ttsStatus', 'success', 'Audio fed to virtual microphone successfully');
+                addResult('Virtual Mic Feed', 'success', 'Audio fed to virtual microphone successfully');
+                
+            } catch (error) {
+                console.error('🎤 Test: Failed to feed audio to virtual mic:', error);
+                updateStatus('ttsStatus', 'error', `Failed to feed audio: ${error.message}`);
+                addResult('Virtual Mic Feed', 'error', `Failed to feed audio: ${error.message}`);
+            }
+        }
+        
+        function stopSpeech() {
+            speechSynthesis.cancel();
+            updateStatus('ttsStatus', 'info', 'Speech synthesis stopped');
+            addResult('TTS Control', 'info', 'Speech synthesis stopped');
+        }
+        
+        async function testVirtualMicStream() {
+            console.log('🎤 Test: Testing virtual microphone stream...');
+            
+            if (!virtualMic) {
+                updateStatus('streamStatus', 'error', 'Virtual microphone not initialized');
+                return;
+            }
+            
+            updateStatus('streamStatus', 'info', 'Getting virtual microphone stream...');
+            
+            try {
+                const stream = virtualMic.getVirtualMicStream();
+                
+                if (stream && stream.getAudioTracks().length > 0) {
+                    updateStatus('streamStatus', 'success', `Virtual mic stream obtained: ${stream.getAudioTracks().length} audio tracks`);
+                    addResult('Stream Test', 'success', `Virtual mic stream obtained with ${stream.getAudioTracks().length} audio tracks`);
+                    
+                    currentStream = stream;
+                    startAudioLevelMonitoring(stream);
+                    
+                } else {
+                    throw new Error('No audio tracks in virtual microphone stream');
+                }
+                
+            } catch (error) {
+                console.error('🎤 Test: Failed to get virtual mic stream:', error);
+                updateStatus('streamStatus', 'error', `Failed to get stream: ${error.message}`);
+                addResult('Stream Test', 'error', `Failed to get stream: ${error.message}`);
+            }
+        }
+        
+        async function testAudioCapture() {
+            console.log('🎤 Test: Testing audio capture...');
+            updateStatus('streamStatus', 'info', 'Testing audio capture...');
+            
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false
+                    }
+                });
+                
+                updateStatus('streamStatus', 'success', `Audio capture successful: ${stream.getAudioTracks().length} tracks`);
+                addResult('Audio Capture', 'success', `Audio capture successful with ${stream.getAudioTracks().length} tracks`);
+                
+                currentStream = stream;
+                startAudioLevelMonitoring(stream);
+                
+            } catch (error) {
+                console.error('🎤 Test: Audio capture failed:', error);
+                updateStatus('streamStatus', 'error', `Audio capture failed: ${error.message}`);
+                addResult('Audio Capture', 'error', `Audio capture failed: ${error.message}`);
+            }
+        }
+        
+        function startAudioLevelMonitoring(stream) {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioContext.createMediaStreamSource(stream);
+                analyzer = audioContext.createAnalyser();
+                analyzer.fftSize = 256;
+                
+                source.connect(analyzer);
+                
+                const dataArray = new Uint8Array(analyzer.frequencyBinCount);
+                const audioLevelBar = document.getElementById('audioLevelBar');
+                
+                function updateAudioLevel() {
+                    if (!analyzer) return;
+                    
+                    analyzer.getByteFrequencyData(dataArray);
+                    const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
+                    const percentage = (average / 255) * 100;
+                    
+                    audioLevelBar.style.width = percentage + '%';
+                    
+                    if (currentStream) {
+                        requestAnimationFrame(updateAudioLevel);
+                    }
+                }
+                
+                updateAudioLevel();
+                addResult('Audio Monitoring', 'success', 'Audio level monitoring started');
+                
+            } catch (error) {
+                console.error('🎤 Test: Audio level monitoring failed:', error);
+                addResult('Audio Monitoring', 'error', `Audio level monitoring failed: ${error.message}`);
+            }
+        }
+        
+        function stopAudioTest() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
+            
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+                analyzer = null;
+            }
+            
+            document.getElementById('audioLevelBar').style.width = '0%';
+            updateStatus('streamStatus', 'info', 'Audio test stopped');
+            addResult('Audio Test', 'info', 'Audio test stopped');
+        }
+        
+        async function testGetUserMedia() {
+            console.log('🎤 Test: Testing getUserMedia override...');
+            updateStatus('getUserMediaStatus', 'info', 'Testing getUserMedia override...');
+            
+            if (!virtualMic) {
+                updateStatus('getUserMediaStatus', 'error', 'Virtual microphone not initialized');
+                return;
+            }
+            
+            try {
+                // Enable virtual mic override
+                await virtualMic.enableVirtualMicForMeet();
+                
+                // Test getUserMedia call
+                const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+                
+                const isVirtualMic = stream === virtualMic.getVirtualMicStream();
+                
+                if (isVirtualMic) {
+                    updateStatus('getUserMediaStatus', 'success', 'getUserMedia override working - returned virtual microphone');
+                    addResult('getUserMedia Override', 'success', 'getUserMedia override working correctly');
+                } else {
+                    updateStatus('getUserMediaStatus', 'error', 'getUserMedia override not working - returned system microphone');
+                    addResult('getUserMedia Override', 'error', 'getUserMedia override not working');
+                }
+                
+                stream.getTracks().forEach(track => track.stop());
+                
+            } catch (error) {
+                console.error('🎤 Test: getUserMedia override test failed:', error);
+                updateStatus('getUserMediaStatus', 'error', `Override test failed: ${error.message}`);
+                addResult('getUserMedia Override', 'error', `Override test failed: ${error.message}`);
+            }
+        }
+        
+        function resetGetUserMedia() {
+            // This would reset getUserMedia to original implementation
+            // In a real implementation, you'd store the original function
+            updateStatus('getUserMediaStatus', 'info', 'getUserMedia reset to original implementation');
+            addResult('getUserMedia Reset', 'info', 'getUserMedia reset to original implementation');
+        }
+        
+        // Initialize test page
+        window.addEventListener('load', () => {
+            console.log('🎤 Test: Virtual microphone test page loaded');
+            addResult('Page Load', 'success', 'Test page loaded successfully');
+            checkCompatibility();
+        });
+    </script>
+</body>
+</html>

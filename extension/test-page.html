@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extension Test - Google Meet Hindi Translator</title>
+    <style>
+        body {
+            font-family: 'Google Sans', Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            background: #f8f9fa;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .test-button {
+            background: #4285f4;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            margin: 8px;
+        }
+        .test-button:hover {
+            background: #3367d6;
+        }
+        #test-output {
+            background: #f8f9fa;
+            border: 1px solid #dadce0;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 16px;
+            min-height: 100px;
+        }
+        .status {
+            padding: 8px 16px;
+            border-radius: 4px;
+            margin: 8px 0;
+        }
+        .status.success { background: #e8f5e8; color: #137333; }
+        .status.error { background: #fce8e6; color: #d93025; }
+        .status.info { background: #e8f0fe; color: #1967d2; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔊 Google Meet Hindi Translator - Test Page</h1>
+        <p>Use this page to test the extension functionality before using it in Google Meet</p>
+    </div>
+
+    <div class="test-section">
+        <h3>1. Microphone Permission Test</h3>
+        <p>Click the button below to test if your browser can access the microphone:</p>
+        <button class="test-button" onclick="testMicrophone()">Test Microphone Access</button>
+        <div id="mic-status"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>2. Speech Recognition Test</h3>
+        <p>Click the button and speak in English to test speech recognition:</p>
+        <button class="test-button" onclick="testSpeechRecognition()">Test Speech Recognition</button>
+        <button class="test-button" onclick="stopSpeechRecognition()">Stop Recognition</button>
+        <div id="speech-status"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>3. Translation API Test</h3>
+        <p>Test the translation service with sample text:</p>
+        <button class="test-button" onclick="testTranslation()">Test Translation</button>
+        <div id="translation-status"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>4. Test Output</h3>
+        <div id="test-output">Test results will appear here...</div>
+    </div>
+
+    <div class="test-section">
+        <h3>5. How to Use in Google Meet</h3>
+        <ol>
+            <li>Open <a href="https://meet.google.com" target="_blank">Google Meet</a></li>
+            <li>Join or start a meeting</li>
+            <li>Look for the 🔊 button in the toolbar or as a floating button</li>
+            <li>Click it to start translation</li>
+            <li>Grant microphone permissions when prompted</li>
+            <li>Speak in English to see Hindi translations</li>
+        </ol>
+    </div>
+
+    <script>
+        let recognition = null;
+        let isRecording = false;
+
+        function log(message, type = 'info') {
+            const output = document.getElementById('test-output');
+            const timestamp = new Date().toLocaleTimeString();
+            output.innerHTML += `<div class="status ${type}">[${timestamp}] ${message}</div>`;
+            output.scrollTop = output.scrollHeight;
+        }
+
+        async function testMicrophone() {
+            const status = document.getElementById('mic-status');
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                stream.getTracks().forEach(track => track.stop());
+                status.innerHTML = '<div class="status success">✓ Microphone access granted</div>';
+                log('Microphone test passed', 'success');
+            } catch (error) {
+                status.innerHTML = `<div class="status error">✗ Microphone access denied: ${error.message}</div>`;
+                log(`Microphone test failed: ${error.message}`, 'error');
+            }
+        }
+
+        function testSpeechRecognition() {
+            const status = document.getElementById('speech-status');
+            
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                status.innerHTML = '<div class="status error">✗ Speech recognition not supported</div>';
+                log('Speech recognition not supported', 'error');
+                return;
+            }
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'en-US';
+
+            recognition.onstart = () => {
+                isRecording = true;
+                status.innerHTML = '<div class="status success">🎤 Listening... Speak in English</div>';
+                log('Speech recognition started', 'success');
+            };
+
+            recognition.onresult = (event) => {
+                let transcript = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    transcript += event.results[i][0].transcript;
+                }
+                if (transcript.trim()) {
+                    log(`Recognized: "${transcript}"`, 'info');
+                    if (event.results[event.results.length - 1].isFinal) {
+                        testTranslationWithText(transcript);
+                    }
+                }
+            };
+
+            recognition.onerror = (event) => {
+                status.innerHTML = `<div class="status error">✗ Speech recognition error: ${event.error}</div>`;
+                log(`Speech recognition error: ${event.error}`, 'error');
+                isRecording = false;
+            };
+
+            recognition.onend = () => {
+                if (isRecording) {
+                    status.innerHTML = '<div class="status info">Speech recognition ended</div>';
+                    log('Speech recognition ended', 'info');
+                }
+                isRecording = false;
+            };
+
+            recognition.start();
+        }
+
+        function stopSpeechRecognition() {
+            if (recognition && isRecording) {
+                recognition.stop();
+                isRecording = false;
+                document.getElementById('speech-status').innerHTML = '<div class="status info">Speech recognition stopped</div>';
+                log('Speech recognition stopped', 'info');
+            }
+        }
+
+        async function testTranslation() {
+            await testTranslationWithText('Hello, how are you today?');
+        }
+
+        async function testTranslationWithText(text) {
+            const status = document.getElementById('translation-status');
+            status.innerHTML = '<div class="status info">Translating with OpenAI...</div>';
+            log(`Translating: "${text}"`, 'info');
+
+            try {
+                // Hardcoded OpenAI API key
+                const apiKey = 'test';
+
+                const response = await fetch('https://api.openai.com/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: 'gpt-4o-mini',
+                        messages: [
+                            {
+                                role: 'system',
+                                content: 'You are a professional translator. Translate the given English text to Hindi. Return only the Hindi translation, no explanations or additional text.'
+                            },
+                            {
+                                role: 'user',
+                                content: `Translate this English text to Hindi: "${text}"`
+                            }
+                        ],
+                        max_tokens: 500,
+                        temperature: 0.3
+                    })
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(`OpenAI API error: ${response.status} - ${errorData.error?.message || 'Unknown error'}`);
+                }
+                
+                const data = await response.json();
+                
+                if (data.choices && data.choices.length > 0) {
+                    const translation = data.choices[0].message.content.trim();
+                    status.innerHTML = `<div class="status success">✓ Translation: ${translation}</div>`;
+                    log(`Translation successful: "${translation}"`, 'success');
+                } else {
+                    throw new Error('No translation received from OpenAI');
+                }
+            } catch (error) {
+                status.innerHTML = `<div class="status error">✗ Translation failed: ${error.message}</div>`;
+                log(`Translation failed: ${error.message}`, 'error');
+            }
+        }
+
+        // Initialize
+        log('Test page loaded. Click the test buttons above to verify functionality.', 'info');
+    </script>
+</body>
+</html>

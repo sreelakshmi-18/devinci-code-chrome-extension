@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Meet Translator</title>
+		<style>
+			body {
+				font-family: "Google Sans", Arial, sans-serif;
+				padding: 0px !important;
+				margin: 0px !important;
+			}
+
+			.popup-container {
+				width: 300px;
+				padding: 20px;
+				background: #f8f9fa;
+			}
+
+			.header {
+				text-align: center;
+				margin-bottom: 20px;
+			}
+
+			.header h2 {
+				color: #4285f4;
+				margin: 0 0 10px 0;
+				font-size: 18px;
+			}
+
+			.status {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 8px;
+				margin-bottom: 20px;
+				padding: 12px;
+				border-radius: 8px;
+				font-weight: 500;
+			}
+
+			.status.active {
+				background: #e8f5e8;
+				color: #137333;
+			}
+
+			.status.inactive {
+				background: #fce8e6;
+				color: #d93025;
+			}
+
+			.status-dot {
+				width: 8px;
+				height: 8px;
+				border-radius: 50%;
+			}
+
+			.status.active .status-dot {
+				background: #137333;
+			}
+
+			.status.inactive .status-dot {
+				background: #d93025;
+			}
+
+			.language-selection {
+				margin-bottom: 16px;
+				background: white;
+				padding: 12px;
+				border-radius: 8px;
+				border: 1px solid #dadce0;
+			}
+
+			.language-selection label {
+				display: block;
+				margin-bottom: 8px;
+				font-size: 12px;
+				color: #5f6368;
+				font-weight: 500;
+			}
+
+			.language-selection select {
+				width: 100%;
+				padding: 8px 12px;
+				border: 1px solid #dadce0;
+				border-radius: 4px;
+				font-size: 14px;
+				background: white;
+				color: #3c4043;
+				cursor: pointer;
+			}
+
+			.language-selection select:focus {
+				outline: none;
+				border-color: #4285f4;
+				box-shadow: 0 0 0 2px rgba(66, 133, 244, 0.2);
+			}
+
+			.controls {
+				display: flex;
+				flex-direction: column;
+				gap: 12px;
+			}
+
+			button {
+				padding: 12px 16px;
+				border: none;
+				border-radius: 8px;
+				font-weight: 500;
+				cursor: pointer;
+				transition: all 0.2s ease;
+			}
+
+			.primary-btn {
+				background: #4285f4;
+				color: white;
+			}
+			.primary-btn:hover {
+				background: #3367d6;
+			}
+
+			.secondary-btn {
+				background: white;
+				color: #5f6368;
+				border: 1px solid #dadce0;
+			}
+
+			.secondary-btn:hover {
+				background: #f8f9fa;
+			}
+
+			.info {
+				background: white;
+				padding: 16px;
+				border-radius: 8px;
+				margin-top: 16px;
+				border: 1px solid #dadce0;
+			}
+
+			.info h4 {
+				margin: 0 0 8px 0;
+				color: #3c4043;
+				font-size: 14px;
+			}
+
+			.info ul {
+				margin: 0;
+				padding-left: 16px;
+				font-size: 12px;
+				color: #5f6368;
+			}
+
+			.info li {
+				margin-bottom: 4px;
+			}
+
+			.settings-panel {
+				margin-top: 16px;
+				background: white;
+				border: 1px solid #dadce0;
+				border-radius: 8px;
+				padding: 16px;
+			}
+
+			.settings-content h4 {
+				margin: 0 0 12px 0;
+				color: #3c4043;
+				font-size: 14px;
+			}
+
+			.input-group {
+				margin-bottom: 16px;
+			}
+
+			.input-group label {
+				display: block;
+				margin-bottom: 4px;
+				font-size: 12px;
+				color: #5f6368;
+				font-weight: 500;
+			}
+
+			.input-group input {
+				width: 100%;
+				padding: 8px 12px;
+				border: 1px solid #dadce0;
+				border-radius: 4px;
+				font-size: 14px;
+				box-sizing: border-box;
+			}
+
+			.input-group input:focus {
+				outline: none;
+				border-color: #4285f4;
+				box-shadow: 0 0 0 2px rgba(66, 133, 244, 0.2);
+			}
+
+			.input-group small {
+				display: block;
+				margin-top: 4px;
+				font-size: 11px;
+				color: #5f6368;
+			}
+
+			.settings-actions {
+				display: flex;
+				gap: 8px;
+			}
+
+			.settings-actions button {
+				flex: 1;
+				padding: 8px 12px;
+				font-size: 12px;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="popup-container" class="popup-container">
+			<div class="header">
+				<h2>Velora Meet Translator</h2>
+				<div id="status" class="status inactive">
+					<div class="status-dot"></div>
+					<span id="status-text">Inactive</span>
+				</div>
+			</div>
+
+			<div class="language-selection">
+				<label for="language-pair">Translation Direction:</label>
+				<select id="language-pair">
+					<option value="en-to-hi">English → Hindi</option>
+					<option value="hi-to-en">Hindi → English</option>
+				</select>
+			</div>
+
+			<div class="controls">
+				<button id="toggle-btn" class="primary-btn">
+					Start Translation
+				</button>
+				<button
+					id="settings-btn"
+					class="secondary-btn"
+					style="display: none"
+				>
+					Settings
+				</button>
+			</div>
+
+			<div
+				id="settings-panel"
+				class="settings-panel"
+				style="display: none"
+			>
+				<div class="settings-content">
+					<h4>OpenAI API Configuration</h4>
+					<div class="input-group">
+						<label for="openai-api-key">OpenAI API Key:</label>
+						<input
+							type="password"
+							id="openai-api-key"
+							placeholder="sk-..."
+						/>
+						<small
+							>Your API key is stored locally and never
+							shared</small
+						>
+					</div>
+					<div class="settings-actions">
+						<button id="save-settings" class="primary-btn">
+							Save
+						</button>
+						<button id="cancel-settings" class="secondary-btn">
+							Cancel
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<script src="popup.js"></script>
+	</body>
+</html>
